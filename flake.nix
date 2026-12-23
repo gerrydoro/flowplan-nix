@@ -124,6 +124,17 @@
             (check "minimal-datadir" (lib.hasInfix "FLOWPLAN_DATA_DIR=/var/lib/flowplan" minimalEnv))
             (check "minimal-appurl" (lib.hasInfix "APP_URL=http://127.0.0.1:3000" minimalEnv))
             (check "minimal-user" (minimalUnit.User == "flowplan"))
+            # The unit must point into the package's own store path – not a
+            # `placeholder "out"` marker, which a file writer would substitute
+            # with its own (empty) output path.
+            (check "minimal-appdir" (
+              minimalUnit.WorkingDirectory == minimal.services.flowplan.package.outPath + "/lib/flowplan"
+            ))
+            (check "minimal-bindcache" (
+              lib.elem (
+                "/run/flowplan-next-cache:" + minimalUnit.WorkingDirectory + "/.next/cache"
+              ) minimalUnit.BindPaths
+            ))
           ];
           fullResults = [
             (check "full-litestream-exec" (lib.hasInfix "litestream replicate -config" fullUnit.ExecStart))
@@ -145,6 +156,14 @@
             (check "full-firewall" (lib.elem 3001 full.networking.firewall.allowedTCPPorts))
             (check "full-pgclient" (lib.hasInfix "postgresql" (lib.escapeShellArgs fullUnit.Path)))
             (check "full-user" (fullUnit.User == "flowplan"))
+            (check "full-appdir" (
+              fullUnit.WorkingDirectory == full.services.flowplan.package.outPath + "/lib/flowplan"
+            ))
+            (check "full-litestream-config-path" (
+              lib.hasInfix (builtins.unsafeDiscardStringContext (
+                fullUnit.WorkingDirectory + "/litestream.yml"
+              )) fullUnit.ExecStart
+            ))
           ];
           # The report of every check, one per line; the derivation fails on
           # the first ":false".
